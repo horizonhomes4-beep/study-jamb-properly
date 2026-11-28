@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="manifest" href="../manifest.json"><meta name="theme-color" content="#c9a227"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MATHCLOUD"><link rel="stylesheet" href="../pwa.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lessons by Topic — MathCloud JAMB</title>
+<link rel="stylesheet" href="../shared/styles.css">
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+<style>
+/* LESSONS INTERACTION — presentation only; Firebase logic is unchanged */
+:root{--edu-blue:#1769e0;--edu-purple:#7047d9;--edu-gold:#e3ad24;--edu-red:#d83a45;--edu-black:#172033;--edu-bg:#f5f8ff}
+body{background:linear-gradient(135deg,#f8fbff 0%,#eef5ff 48%,#faf7ff 100%);color:var(--edu-black)}
+.topbar{background:linear-gradient(100deg,#101827,#173c80 55%,#5630a8);box-shadow:0 5px 22px rgba(23,60,128,.16)}
+.hero{background:linear-gradient(115deg,#1457bd 0%,#1769e0 45%,#7047d9 100%);color:#fff;border:0;box-shadow:0 16px 35px rgba(45,77,170,.18);position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:240px;height:240px;border-radius:50%;right:-90px;top:-110px;background:rgba(227,173,36,.22)}
+.hero h1{position:relative;z-index:1}.hero p{position:relative;z-index:1}
+#liveStatus{border-left:5px solid var(--edu-blue);background:#fff;box-shadow:0 7px 20px rgba(32,65,125,.08)}
+#subjects{align-items:stretch}
+#subjects .card-link{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:155px;background:#fff;border:1px solid #dce6f5;border-top:5px solid var(--edu-blue);box-shadow:0 9px 24px rgba(35,67,120,.09);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+#subjects .card-link:nth-child(3n+2){border-top-color:var(--edu-purple)}
+#subjects .card-link:nth-child(3n+3){border-top-color:var(--edu-gold)}
+#subjects .card-link:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(35,67,120,.15);border-color:#b9cae7}
+#subjects .card-link:after{content:"OPEN SUBJECT →";margin-top:14px;font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--edu-blue)}
+#topicsPanel{background:#fff;border:2px solid #dbe6f6;box-shadow:0 18px 40px rgba(33,63,118,.13);scroll-margin-top:18px;animation:panelIn .3s ease}
+#topicsPanel .toolbar{border-bottom:1px solid #e7edf7;padding-bottom:14px}
+#selectedSubject{color:#123f87}
+#topics{align-items:stretch}
+#topics .card-link{background:linear-gradient(145deg,#fff 0%,#f7faff 100%);border:1px solid #dce6f5;border-left:4px solid var(--edu-purple);min-height:0;padding:16px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+#topics .card-link:nth-child(3n+2){border-left-color:var(--edu-blue)}
+#topics .card-link:nth-child(3n+3){border-left-color:var(--edu-gold)}
+#topics .card-link:hover{transform:translateY(-4px);box-shadow:0 14px 28px rgba(32,64,120,.13);border-color:#b9cae7}
+#topics .card-link h3{margin-top:0;color:#162f59}
+#topics .card-link p{margin-bottom:0}
+#closeTopics{min-width:95px}
+.subject-focus{animation:focusPulse .65s ease}
+@keyframes panelIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes focusPulse{0%{box-shadow:0 0 0 0 rgba(23,105,224,.35)}100%{box-shadow:0 0 0 14px rgba(23,105,224,0)}}
+@media(max-width:700px){.hero{padding:24px 18px}#subjects .card-link{min-height:135px}#topicsPanel .toolbar{align-items:flex-start;gap:12px}.topnav{gap:6px}.topnav a{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="../assets/logo.png" alt="MathCloud Tutorial logo"><span>MathCloud JAMB · Lessons</span></div>
+  <div class="topnav"><a href="dashboard.html">Dashboard</a><a href="results.html">Results</a></div>
+</header>
+<main class="container">
+  <div id="notice" class="notice" hidden></div>
+  <section class="hero">
+    <h1>Lessons by Topic</h1>
+    <p class="muted" style="margin-bottom:0;color:#e8efff">Live subjects, topics, lessons and practice content are loaded directly from Firebase.</p>
+  </section>
+  <div id="liveStatus" class="notice info" style="margin-top:16px">Connecting to the live content library…</div>
+  <div id="subjects" class="grid grid-3" style="margin-top:20px"></div>
+  <section id="topicsPanel" class="card" style="margin-top:20px" hidden>
+    <div class="toolbar">
+      <div><h2 id="selectedSubject" class="section-title"></h2><p class="muted" style="margin:0">Live topics available in Firebase</p></div>
+      <button class="btn btn-secondary" id="closeTopics">Close</button>
+    </div>
+    <div id="topics" class="grid grid-3" style="margin-top:16px"></div>
+  </section>
+</main>
+<script src="../shared/app-config.js"></script>
+<script src="../shared/firebase-config.js"></script>
+<script src="../shared/app.js"></script>
+<script>
+let liveDerived={},liveErrors={},liveSubjects={},liveLessons={},liveIndex={},currentUserData=null,currentUser=null,selectedSubjectId=null,subjectListeners=[];
+async function quickLessonRequest(type,subjectId,subjectName,topicName){
+  if(!currentUser)return;
+  const name=`${currentUserData?.firstName||""} ${currentUserData?.surname||""}`.trim(),email=currentUser.email||"";
+  try{await submitLessonRequest(currentUser.uid,{type,subject:subjectId,subjectName,topic:topicName,name,email})}catch(e){console.warn("Lesson request could not be saved",e)}
+  openWhatsApp(whatsappLessonRequestLink({type,name,email,subject:subjectName,topic:topicName}));
+}
+function topicEntries(subject){const raw=subject?.topics||{};if(Array.isArray(raw))return raw.map((x,i)=>{if(typeof x==="string")return [topicKey(x)||String(i),x];const id=String(x?.id||x?.topicId||topicKey(x?.name||x?.topic||x?.title)||i);return [id,String(x?.name||x?.topic||x?.title||id)]});return Object.entries(raw).map(([id,x])=>[id,typeof x==="string"?x:String(x?.name||x?.topic||x?.title||id)])}
+function lessonFor(subjectId,topicId,topicName){const bag=liveLessons?.[subjectId]||{};return bag[topicId]||bag[topicKey(topicId)]||bag[topicKey(topicName)]||Object.values(bag).find(l=>l&&(String(l.topicId||l.topic_id||"")===String(topicId)||String(l.id||"")===String(topicId)||topicKey(l.topic)===topicKey(topicName)||topicKey(l.topicName)===topicKey(topicName)||topicKey(l.title)===topicKey(topicName)))||null}
+function questionCount(sid,tid,tname){
+  const dv=liveDerived?.[sid];
+  if(dv){const hit=dv[tid]||dv[topicKey(tid)]||Object.values(dv).find(x=>topicKey(x.name)===topicKey(tname));if(hit)return hit.count}
+  const topics=liveIndex?.[sid]?.topics||{};
+  const direct=topics?.[tid]?.questionCount;
+  if(Number.isFinite(Number(direct)))return Number(direct);
+  const key=topicKey(tid),nameKey=topicKey(tname);
+  const found=Object.entries(topics).find(([id,v])=>topicKey(id)===key||topicKey(v?.name)===nameKey);
+  return Number(found?.[1]?.questionCount||0);
+}
+const SUBJECT_LABELS={english:"Use of English",agriculture:"Agricultural Science",arabic:"Arabic",art:"Art / Fine Art",biology:"Biology",chemistry:"Chemistry",crs:"Christian Religious Studies",commerce:"Commerce",economics:"Economics",french:"French",geography:"Geography",government:"Government",hausa:"Hausa",history:"History",literature:"Literature-in-English",mathematics:"Mathematics",physics:"Physics",igbo:"Igbo",yoruba:"Yoruba","islamic-studies":"Islamic Studies","principles-of-accounts":"Principles of Accounts","computer-studies":"Computer Studies"};
+function liveTopics(id,s){
+  let entries=topicEntries(s);
+  const dv=liveDerived?.[id];
+  // No topic list on the subject record (e.g. Use of English): build it from the question index / lessons.
+  if(!entries.length&&dv)entries=Object.entries(dv).map(([tid,x])=>[tid,x.name]);
+  const bag=liveLessons?.[id]||{};
+  // The admin content index (contentIndex/<subject>/topics) is the most reliable topic list: use it when the subject record has none.
+  if(!entries.length){const it=liveIndex?.[id]?.topics||{};const ix=Object.entries(it).map(([tid,x])=>[String(tid),String(x?.name||x?.topic||tid),Number(x?.order)||0]).sort((a,b)=>a[2]-b[2]).map(([tid,n])=>[tid,n]);if(ix.length)entries=ix}
+  if(!entries.length&&Object.keys(bag).length)entries=Object.entries(bag).map(([k,l])=>[String(l?.topicId||k),String(l?.title||l?.topic||l?.topicName||k)]);
+  const hasIndex=Object.keys(liveIndex?.[id]?.topics||{}).length>0||!!dv,hasLessons=Object.keys(bag).length>0;
+  // If we cannot tell what has content, list every topic rather than hiding them all.
+  if(!hasIndex&&!hasLessons)return entries;
+  const filtered=entries.filter(([tid,name])=>lessonFor(id,tid,name)||questionCount(id,tid,name)>0);
+  return filtered.length?filtered:entries;
+}
+function renderSubjects(){
+  // Every registered subject is always shown (all 4), even before its content has been uploaded.
+  const assigned=getStudentSubjects(currentUserData);
+  $("#subjects").innerHTML=assigned.map(id=>{
+    const s=liveSubjects[id]||{},name=s.name||SUBJECT_LABELS[id]||id,topics=liveTopics(id,s),lessonCount=topics.filter(([tid,n])=>!!lessonFor(id,tid,n)).length,qCount=topics.reduce((n,[tid,tn])=>n+questionCount(id,tid,tn),0);
+    const info=(!topics.length&&liveErrors[id])?"This subject could not be loaded. Please contact MathCloud Tutorial to refresh your subject access.":topics.length?`${topics.length} live topic${topics.length===1?"":"s"} · ${lessonCount} lesson${lessonCount===1?"":"s"} · ${qCount} question${qCount===1?"":"s"}`:"Content is being prepared for this subject";
+    return `<button class="card card-link" type="button" data-subject="${escapeHtml(id)}"><h3>${escapeHtml(name)}</h3><p class="muted">${info}</p></button>`}).join("")||`<div class="card"><p class="muted">No subjects are assigned to your account yet.</p></div>`;
+  $$('[data-subject]').forEach(b=>b.onclick=()=>openSubject(b.dataset.subject))
+}
+function openSubject(id){selectedSubjectId=id;const s=liveSubjects[id]||{};const topics=liveTopics(id,s);$("#selectedSubject").textContent=s.name||SUBJECT_LABELS[id]||id;$("#topicsPanel").hidden=false;$("#topics").innerHTML=topics.map(([tid,name])=>{const lesson=lessonFor(id,tid,name),qCount=questionCount(id,tid,name);const label=lesson&&qCount?`${qCount} questions + lesson available`:lesson?"Lesson available":`${qCount} questions available`;return `<div class="card card-link"><h3>${escapeHtml(name)}</h3><p class="muted">${label}</p><div class="actions topic-actions"><a class="btn btn-secondary" href="lesson.html?subject=${encodeURIComponent(id)}&topicId=${encodeURIComponent(tid)}&topic=${encodeURIComponent(name)}">Lesson</a><a class="btn btn-primary" href="practice.html?subject=${encodeURIComponent(id)}&topicId=${encodeURIComponent(tid)}&topic=${encodeURIComponent(name)}">Practice</a></div><div class="actions topic-actions" style="margin-top:6px"><button type="button" class="btn btn-secondary" data-wa-1on1="${escapeHtml(id)}" data-wa-topic="${escapeHtml(name)}" data-wa-subject="${escapeHtml(s.name||id)}">📞 1-on-1</button><button type="button" class="btn btn-secondary" data-wa-video="${escapeHtml(id)}" data-wa-topic="${escapeHtml(name)}" data-wa-subject="${escapeHtml(s.name||id)}">🎥 Video</button></div></div>`}).join("")||`<div class="card"><p class="muted">No live lesson or question content is currently available for this subject.</p></div>`;
+  $$("[data-wa-1on1]",$("#topics")).forEach(b=>b.onclick=()=>quickLessonRequest("one-on-one",b.getAttribute("data-wa-1on1"),b.dataset.waSubject,b.dataset.waTopic));
+  $$("[data-wa-video]",$("#topics")).forEach(b=>b.onclick=()=>quickLessonRequest("video",b.getAttribute("data-wa-video"),b.dataset.waSubject,b.dataset.waTopic));
+  requestAnimationFrame(()=>{const panel=document.getElementById("topicsPanel");panel.scrollIntoView({behavior:"smooth",block:"start"});panel.classList.remove("subject-focus");void panel.offsetWidth;panel.classList.add("subject-focus");});
+}
+async function startLiveContent(){
+  subjectListeners.forEach(x=>{try{x.off()}catch(e){}});
+  subjectListeners=[];liveSubjects={};liveLessons={};liveIndex={};liveDerived={};liveErrors={};
+  const assigned=getStudentSubjects(currentUserData);
+  if(!assigned.length){
+    $("#liveStatus").textContent="No subjects are currently assigned to your account. Please request a course/subject update from MathCloud Tutorial.";
+    $("#liveStatus").className="notice warning";renderSubjects();return;
+  }
+  try{
+    const [subjectSnaps,indexSnaps]=await Promise.all([
+      Promise.all(assigned.map(id=>mcRead(`subjects/${id}`,{ttl:120000}).catch(e=>{console.warn('subject unavailable',id,e);return null}))),
+      Promise.all(assigned.map(id=>mcRead(`contentIndex/${id}`,{ttl:120000}).catch(()=>null)))
+    ]);
+    assigned.forEach((id,i)=>{if(subjectSnaps[i])liveSubjects[id]=subjectSnaps[i];else liveErrors[id]=true;if(indexSnaps[i])liveIndex[id]=indexSnaps[i]});
+    renderSubjects();
+    await Promise.all(assigned.map(async sid=>{liveLessons[sid]=(await mcRead(`lessons/${sid}`,{ttl:120000}).catch(e=>{console.warn("lessons unavailable",sid,e);return null}))||{}}));
+    // Fallback for any subject whose record has no topic list or no content index: derive topics from the question index.
+    await Promise.all(assigned.map(async sid=>{
+      const noTopics=!topicEntries(liveSubjects[sid]).length,noIndex=!Object.keys(liveIndex[sid]?.topics||{}).length;
+      if(!noTopics&&!noIndex)return;
+      try{
+        const bag=await mcRead(`publicQuestionIndex/${sid}`,{ttl:120000});
+        const dv={};
+        Object.values(bag||{}).forEach(v=>{if(!v||v.active===false)return;const name=String(v.topic||v.topicId||"").trim(),tid=String(v.topicId||topicKey(name));if(!tid)return;const k=tid;if(!dv[k])dv[k]={name:name||tid,count:0};dv[k].count++});
+        if(Object.keys(dv).length){liveDerived[sid]=dv;delete liveErrors[sid]}
+        else if(!liveSubjects[sid]||!topicEntries(liveSubjects[sid]).length)console.warn(`No topics found for subject "${sid}" in subjects/, contentIndex/, lessons/ or publicQuestionIndex/. In Admin > Content, run Rebuild index and Publish to students for this subject (or Fix English ID if it was imported under another id).`)
+      }catch(e){console.warn("question index unavailable",sid,e);if(noTopics)liveErrors[sid]=true}
+    }));
+    renderSubjects();
+    if(!selectedSubjectId){const want=new URLSearchParams(location.search).get("subject");if(want&&assigned.includes(want))selectedSubjectId=want}
+    if(selectedSubjectId)openSubject(selectedSubjectId);
+    $("#liveStatus").textContent="Your assigned subjects are ready. Topic counts load quickly from the content index; questions load only when you start practice.";
+    $("#liveStatus").className="notice success";
+  }catch(e){
+    console.error(e);
+    $("#liveStatus").textContent="Unable to load your registered subjects. Please contact MathCloud Tutorial.";
+    $("#liveStatus").className="notice error";
+  }
+}
+requireStudentAuth(async(user,data)=>{currentUser=user;currentUserData=data;renderSubjects();if(!subscriptionActive(data)){$("#liveStatus").textContent="Your subjects are listed below. Lessons and questions unlock once your subscription is activated.";$("#liveStatus").className="notice warning";return}startLiveContent()});
+$("#closeTopics").onclick=()=>{$("#topicsPanel").hidden=true;document.getElementById("subjects").scrollIntoView({behavior:"smooth",block:"start"});};
+</script>
+<script src="../pwa.js"></script></body>
+</html>

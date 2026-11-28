@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="manifest" href="../manifest.json"><meta name="theme-color" content="#c9a227"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MATHCLOUD"><link rel="stylesheet" href="../pwa.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="MathCloud Tutorial — structured JAMB self-tutoring, topic practice, CBT mocks, results and progress tracking.">
+<title>MathCloud Tutorial | JAMB Preparation</title>
+<link rel="preconnect" href="https://www.gstatic.com"><link rel="stylesheet" href="../shared/styles.css">
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+<style>
+.mc-home{min-height:100vh;background:linear-gradient(180deg,#f7fbff 0,#fff 42%,#f7f8fc 100%);color:#172033}.mc-nav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-bottom:1px solid #e8edf4}.mc-nav-inner{max-width:1200px;margin:auto;padding:13px 22px;display:flex;align-items:center;justify-content:space-between;gap:18px}.mc-brand{display:flex;align-items:center;gap:10px;font-weight:900;color:#172033}.mc-brand img{width:44px;height:44px;object-fit:contain}.mc-navlinks{display:flex;gap:18px;align-items:center}.mc-navlinks a{color:#4d5c72;text-decoration:none;font-weight:700}.mc-hero{max-width:1200px;margin:auto;padding:70px 22px 55px;display:grid;grid-template-columns:1.15fr .85fr;gap:45px;align-items:center}.mc-badge{display:inline-flex;padding:8px 12px;border-radius:999px;background:#eaf3ff;color:#1769e0;font-weight:800;font-size:13px}.mc-hero h1{font-size:clamp(40px,6vw,70px);line-height:1.02;margin:18px 0 18px;letter-spacing:-2.5px}.mc-gradient{background:linear-gradient(90deg,#1769e0,#7047c8,#d9a441);-webkit-background-clip:text;background-clip:text;color:transparent}.mc-hero p{font-size:18px;line-height:1.75;color:#627086;max-width:700px}.mc-hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:25px}.mc-login{background:#fff;border:1px solid #e1e7ef;border-radius:28px;padding:30px;box-shadow:0 25px 70px rgba(24,55,95,.13)}.mc-login .brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.mc-login .brand img{width:52px}.mc-login h2{margin:0 0 6px}.mc-section{max-width:1200px;margin:auto;padding:55px 22px}.mc-section h2{text-align:center;font-size:36px;margin:0 0 10px}.mc-section-lead{text-align:center;color:#68758a;max-width:720px;margin:0 auto 30px;line-height:1.7}.mc-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.mc-info{background:#fff;border:1px solid #e3e8ef;border-radius:20px;padding:23px;box-shadow:0 10px 28px rgba(20,30,50,.06)}.mc-info .icon{font-size:28px}.mc-info h3{margin:12px 0 8px}.mc-info p{color:#69768a;line-height:1.65}.mc-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;counter-reset:step}.mc-step{position:relative;background:#fff;border-radius:20px;padding:25px;border:1px solid #e3e8ef}.mc-step:before{counter-increment:step;content:counter(step);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#1769e0;color:#fff;font-weight:900}.mc-subscribe{background:linear-gradient(135deg,#172033,#30426a);color:#fff;border-radius:28px;padding:42px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:25px}.mc-subscribe p{color:#dce5f3;line-height:1.7}.mc-faq{max-width:850px;margin:auto}.mc-faq details{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:17px 20px;margin:10px 0}.mc-faq summary{font-weight:800;cursor:pointer}.mc-footer{text-align:center;padding:35px 22px;color:#718096;border-top:1px solid #e5e9f0}.mc-center-notice{top:50%!important}.mc-mobile-menu{display:none}@media(max-width:900px){.mc-hero{grid-template-columns:1fr;padding-top:45px}.mc-cards,.mc-steps{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.mc-navlinks{display:none}.mc-mobile-menu{display:block}.mc-hero h1{letter-spacing:-1.5px}.mc-cards,.mc-steps{grid-template-columns:1fr}.mc-subscribe{grid-template-columns:1fr;padding:28px}.mc-section{padding:40px 18px}.mc-nav-inner{padding:10px 15px}}
+</style>
+</head>
+<body class="mc-home" data-pwa-install="true">
+<nav class="mc-nav"><div class="mc-nav-inner"><div class="mc-brand"><img src="../assets/logo.png" alt="MathCloud Tutorial logo"><span>MathCloud Tutorial</span></div><div class="mc-navlinks"><a href="#how">How it works</a><a href="#features">Features</a><a href="#subscribe">Subscription</a><a href="#faq">FAQ</a></div><button class="btn btn-primary mc-mobile-menu" onclick="document.getElementById('loginCard').scrollIntoView({behavior:'smooth'})">Sign in</button></div></nav>
+<main>
+<section class="mc-hero"><div><span class="mc-badge">JAMB-focused • CBT practice • Progress tracking</span><h1>Prepare smarter.<br><span class="mc-gradient">Practise with purpose.</span></h1><p>MathCloud Tutorial is a structured self-tutoring platform designed to help JAMB candidates study topics, practise questions, take timed CBT mocks and understand their performance before the examination.</p><div class="mc-hero-actions"><a class="btn btn-primary" href="#loginCard">Start learning</a><a class="btn btn-secondary" href="#how">See how it works</a></div></div>
+<section class="mc-login" id="loginCard"><div class="brand"><img src="../assets/logo.png" alt="MathCloud logo"><strong>MathCloud Tutorial</strong></div><h2>JAMB Preparation</h2><p class="muted">Sign in to continue to your student dashboard.</p><div id="notice" class="notice" hidden></div><form id="loginForm" novalidate><div class="field"><label for="email">Email address</label><input id="email" type="email" required autocomplete="email" inputmode="email"></div><div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"></div><button class="btn btn-primary btn-block" id="loginBtn">Sign in</button></form><div class="actions"><button class="btn btn-secondary" type="button" id="googleBtn">Continue with Google</button><button class="btn btn-secondary" type="button" id="forgotBtn">Forgot password?</button></div><p class="muted">New student? <a href="register.html">Create an account</a></p><small class="muted">Your account, questions and progress are protected by Firebase security rules.</small></section></section>
+<section class="mc-section" id="features"><h2>Everything you need to prepare</h2><p class="mc-section-lead">Study at your own pace, then test yourself under realistic CBT conditions and use your results to decide what to improve next.</p><div class="mc-cards"><article class="mc-info"><div class="icon">📚</div><h3>Topic learning</h3><p>Read structured notes and explanations, then move directly into practice for the topic you are studying.</p></article><article class="mc-info"><div class="icon">🎯</div><h3>Question practice</h3><p>Practise from the live question bank and build familiarity with the concepts and question patterns you meet.</p></article><article class="mc-info"><div class="icon">⏱️</div><h3>JAMB-style mocks</h3><p>Full mocks use 180 questions: 60 Use of English plus 40 questions in each of three other subjects.</p></article><article class="mc-info"><div class="icon">📊</div><h3>Performance analysis</h3><p>Review scores, accuracy, subject performance and progress so your next study session is targeted.</p></article></div></section>
+<section class="mc-section" id="how"><h2>How MathCloud works</h2><p class="mc-section-lead">A simple study cycle: learn → practise → test → review → improve.</p><div class="mc-steps"><article class="mc-step"><h3>Create your account</h3><p>Register with your details or use Google sign-in. Your account may require administrator activation before resources are available.</p></article><article class="mc-step"><h3>Study your subjects</h3><p>Open assigned subjects and topics, read lessons, use read-aloud where available and practise questions.</p></article><article class="mc-step"><h3>Take a mock</h3><p>Choose an individual subject mock or the complete four-subject JAMB-style simulation and work against the timer.</p></article><article class="mc-step"><h3>Review and improve</h3><p>Use your result and topic performance to identify weak areas, practise again and repeat the cycle.</p></article></div></section>
+<section class="mc-section"><div class="mc-subscribe" id="subscribe"><div><h2 style="text-align:left;margin:0">Need access to the full platform?</h2><p>After registration, follow the subscription instructions shown in your dashboard. If you have completed payment or need activation help, contact MathCloud Tutorial through the available WhatsApp support option.</p></div><a class="btn btn-gold" href="register.html">Register now</a></div></section>
+<section class="mc-section" id="faq"><h2>Frequently asked questions</h2><div class="mc-faq"><details><summary>What is included in a full mock?</summary><p class="muted">A full mock follows the JAMB four-subject structure: 60 Use of English questions and 40 questions for each of three other subjects, making 180 questions.</p></details><details><summary>Can I practise only one subject?</summary><p class="muted">Yes. Subject mocks can be taken independently and are scored separately.</p></details><details><summary>Can I print my result?</summary><p class="muted">Yes. Completed results include a print/save-as-PDF option where enabled by the platform.</p></details><details><summary>What happens if my internet connection fails?</summary><p class="muted">MathCloud displays a clear offline screen when your device loses network access. Live Firebase question loading, saving and result submission require reconnection.</p></details><details><summary>Does MathCloud replace the official JAMB examination?</summary><p class="muted">No. MathCloud is a preparation platform. Scores are estimates for practice and are not official JAMB results.</p></details></div></section>
+</main><footer class="mc-footer">© MathCloud Tutorial · JAMB Preparation & Self-Tutoring Platform</footer>
+<script src="../shared/app-config.js"></script><script src="../shared/firebase-config.js"></script><script src="../shared/app.js"></script><script>
+const loginForm=$("#loginForm");let busy=false;
+mcShowStoredLoginNotice();
+const setBusy=v=>{busy=v;$("#loginBtn").disabled=v;$("#googleBtn").disabled=v};
+// Returning from a Google redirect (used when pop-ups are blocked).
+(async()=>{try{busy=true;await mcFinishGoogleRedirect()}catch(e){console.error(e);showNotice(mcAuthErrorMessage(e),"error")}finally{busy=false}})();
+// Already signed-in visitor: go straight to the right page. Never loops: each branch either redirects or signs out.
+auth.onAuthStateChanged(async user=>{
+  if(!user)return;
+  await new Promise(r=>setTimeout(r,400));            // let an in-progress sign-in handler finish first
+  if(busy)return;
+  try{
+    await user.reload();const u=auth.currentUser||user;
+    const password=u.providerData.some(p=>p.providerId==="password");
+    if(password&&!u.emailVerified){await auth.signOut();return}
+    if((await isAdmin(u))||(await ensureBootstrapAdmin(u))){location.replace("../admin/index.html");return}
+    const prof=(await db.ref(`users/${u.uid}`).once("value")).val()||{};
+    if(!prof.uid||studentNeedsCourseSetup(prof)){location.replace("register.html?complete=1");return}
+    location.replace("dashboard.html");
+  }catch(e){console.warn("session check failed",e)}
+});
+loginForm.addEventListener("submit",async e=>{
+  e.preventDefault();if(busy)return;
+  if(!navigator.onLine){showNotice("You are offline. Reconnect to sign in.","warning");return}
+  const email=$("#email").value.trim().toLowerCase(),password=$("#password").value;
+  if(!email||!password){showNotice("Enter your email address and password.","warning");return}
+  setBusy(true);
+  try{
+    const cred=await auth.signInWithEmailAndPassword(email,password);
+    await cred.user.reload();
+    if(!cred.user.emailVerified){try{await cred.user.sendEmailVerification()}catch(x){}await auth.signOut();showNotice("Verify your email address before signing in. We have re-sent the verification link.","warning");return}
+    if((await isAdmin(cred.user))||(await ensureBootstrapAdmin(cred.user))){location.replace("../admin/index.html");return}
+    const prof=(await db.ref(`users/${cred.user.uid}`).once("value")).val()||{};
+    if(!prof.uid||studentNeedsCourseSetup(prof)){
+      if(!prof.uid)await saveUserProfile(cred.user,{provider:"password",firstName:(cred.user.displayName||"Student").split(/\s+/)[0],surname:(cred.user.displayName||"").split(/\s+/).slice(1).join(" "),subscription:{status:"pending",amount:MATHCLOUD_CONFIG.annualFee,durationDays:MATHCLOUD_CONFIG.subscriptionDays},createdAt:Date.now()});
+      location.replace("register.html?complete=1");return;
+    }
+    const gate=await enforceSingleDevice(cred.user);
+    if(!gate.allowed){await auth.signOut();showNotice(gate.reason,"error");return}
+    await ensureOwnSubjectAccess(cred.user.uid,prof.subjects);
+    location.replace("dashboard.html");
+  }catch(err){console.error(err);try{if(auth.currentUser&&err?.code===undefined)await auth.signOut()}catch(x){}showNotice(mcAuthErrorMessage(err),"error")}
+  finally{setBusy(false)}
+});
+$("#googleBtn").onclick=async()=>{
+  if(busy)return;
+  if(!navigator.onLine){showNotice("You are offline. Reconnect to use Google sign-in.","warning");return}
+  setBusy(true);
+  try{await mcGoogleSignIn()}catch(e){console.error(e);showNotice(mcAuthErrorMessage(e),"error")}
+  finally{setBusy(false)}
+};
+$("#forgotBtn").onclick=async()=>{if(!navigator.onLine){showNotice("You are offline. Reconnect first.","warning");return}const email=$("#email").value.trim();if(!email){showNotice("Enter your email address first.","warning");return}try{await auth.sendPasswordResetEmail(email);showNotice("Password reset instructions have been sent if the account exists.","success")}catch(e){showNotice("We could not send the reset email. Check the address and try again.","error")}};
+</script><script src="../pwa.js"></script></body></html>

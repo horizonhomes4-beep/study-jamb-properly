@@ -1,0 +1,281 @@
+<!doctype html><html lang="en"><head><link rel="manifest" href="../manifest.json"><meta name="theme-color" content="#c9a227"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="MATHCLOUD"><link rel="stylesheet" href="../pwa.css"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create account — MathCloud JAMB</title><link rel="stylesheet" href="../shared/styles.css"><script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script></head><body><main class="auth"><section class="auth-card"><div class="brand"><img src="../assets/logo.png" alt="MathCloud Tutorial logo"><span>MathCloud Tutorial</span></div><h2>Create your JAMB account</h2><p class="subtitle">Choose your intended university and course first. The required UTME combination is assigned automatically before account creation.</p><div id="notice" class="notice" hidden></div><form id="form" novalidate>
+<div class="grid grid-2">
+<div class="field"><label for="institutionType">Institution type</label><select id="institutionType" required>
+<option value="">Select institution type</option>
+<option value="university">University</option>
+<option value="polytechnic">Polytechnic / Monotechnic</option>
+<option value="college">College / Other JAMB tertiary institution</option>
+</select></div>
+<div class="field"><label for="institutionCategory">Institution category</label><select id="institutionCategory" required disabled>
+<option value="">Select category</option>
+</select></div>
+</div>
+<div class="grid grid-2">
+<div class="field"><label for="institution">Intended institution</label><select id="institution" required disabled>
+<option value="">Select institution type first</option>
+</select></div>
+<div class="field"><label for="course">Intended course / programme</label><select id="course" required disabled>
+<option value="">Select institution first</option>
+</select></div>
+</div>
+<div class="field"><label for="institutionSearch">Search institution</label><input id="institutionSearch" type="search" placeholder="Type part of an institution name" autocomplete="off" disabled></div>
+<div class="field" id="manualInstitutionWrap" hidden><label for="manualInstitution">Institution not listed — type it manually</label><input id="manualInstitution" placeholder="Enter your institution"></div>
+<section class="card" style="margin:15px 0;padding:15px"><div class="muted">Automatically assigned UTME subjects</div><div id="assignedSubjects" style="margin-top:10px"></div><small class="muted">Use of English is compulsory. The displayed combination is based on this platform's catalogue and should be verified with JAMB IBASS for the selected institution/programme.</small></section>
+<div class="grid grid-2"><div class="field"><label for="firstName">First name</label><input id="firstName" required autocomplete="given-name"></div><div class="field"><label for="surname">Surname</label><input id="surname" required autocomplete="family-name"></div></div><div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="email"></div><div class="grid grid-2"><div class="field"><label for="phone">Phone number</label><input id="phone" type="tel" required autocomplete="tel"></div><div class="field"><label for="state">State</label><input id="state" required></div></div>
+<div class="grid grid-2"><div class="field"><label for="password">Password</label><input id="password" type="password" minlength="8" required autocomplete="new-password"></div><div class="field"><label for="confirm">Confirm password</label><input id="confirm" type="password" minlength="8" required autocomplete="new-password"></div></div>
+<button class="btn btn-primary btn-block" id="createBtn">Create account</button><button type="button" class="btn btn-secondary btn-block" id="googleRegister">Continue with Google</button></form><p class="muted">Already registered? <a href="index.html">Sign in</a></p><p class="muted"><a href="https://eligibility.jamb.gov.ng/" target="_blank" rel="noopener">Verify course eligibility on official JAMB IBASS ↗</a></p></section></main><script src="../shared/app-config.js"></script><script src="../shared/firebase-config.js"></script><script src="../shared/app.js"></script><script>
+const institutionType=$("#institutionType"),institutionCategory=$("#institutionCategory"),institutionSelect=$("#institution"),institutionSearch=$("#institutionSearch"),courseSelect=$("#course"),manualWrap=$("#manualInstitutionWrap"),manualInput=$("#manualInstitution"),assigned=$("#assignedSubjects");
+
+const INSTITUTION_GROUPS={
+  university:{
+    Federal:[
+      "Ahmadu Bello University (ABU)","Bayero University Kano (BUK)","Federal University of Technology Akure (FUTA)","Federal University of Technology Minna (FUTMINNA)","Federal University of Technology Owerri (FUTO)","Federal University of Agriculture Abeokuta (FUNAAB)","Federal University of Agriculture Makurdi (FUAM)","Federal University of Agriculture Zuru (FUAZ)","Federal University of Health Sciences Azare (FUTHA)","Federal University of Health Sciences Ila Orangun (FUHSI)","Federal University of Health Sciences Katsina (FUKHA)","Federal University Dutse (FUD)","Federal University Dutsin-Ma (FUDMA)","Federal University Gashua (FUGASHUA)","Federal University Gusau (FUGUS)","Federal University Kashere (FUKASHERE)","Federal University Lafia (FULAFIA)","Federal University Lokoja (FULOKOJA)","Federal University Otuoke (FUOTUOKE)","Federal University Oye-Ekiti (FUOYE)","Federal University Birnin Kebbi (FUBK)","Federal University Wukari (FUWUKARI)","University of Abuja (UNIABUJA)","University of Benin (UNIBEN)","University of Calabar (UNICAL)","University of Ibadan (UI)","University of Ilorin (UNILORIN)","University of Jos (UNIJOS)","University of Lagos (UNILAG)","University of Maiduguri (UNIMAID)","University of Nigeria, Nsukka (UNN)","University of Port Harcourt (UNIPORT)","University of Uyo (UNIUYO)","Usmanu Danfodiyo University Sokoto (UDUS)","Nnamdi Azikiwe University (UNIZIK)","Obafemi Awolowo University (OAU)","University of Agriculture, Abeokuta (FUNAAB)","National Open University of Nigeria (NOUN)"
+    ],
+    State:[
+      "Abia State University (ABSU)","Adamawa State University (ADSU)","Adekunle Ajasin University (AAUA)","Ambrose Alli University (AAU)","Anambra State University (legacy/ASU)","Bauchi State University (BASUG)","Benue State University (BSU)","Delta State University (DELSU)","Ebonyi State University (EBSU)","Ekiti State University (EKSU)","Enugu State University of Science and Technology (ESUT)","Gombe State University (GSU)","Imo State University (IMSU)","Kaduna State University (KASU)","Kano University of Science and Technology (KUST)","Kebbi State University of Science and Technology (KSUSTA)","Kogi State University (KSU)","Kwara State University (KWASU)","Lagos State University (LASU)","Nasarawa State University (NSUK)","Niger Delta University (NDU)","Niger State University / Ibrahim Badamasi Babangida University (IBBU)","Oil and Gas University / University of Science and Technology (state options)","Osun State University (UNIOSUN)","Rivers State University (RSU)","Sokoto State University (SSU)","Tai Solarin University of Education (TASUED)","Taraba State University (TASU)","University of Maiduguri / state-linked options","Yobe State University (YSU)"
+    ],
+    Private:[
+      "Afe Babalola University (ABUAD)","Ajayi Crowther University (ACU)","Al-Hikmah University","American University of Nigeria (AUN)","Babcock University","Baze University","Bells University of Technology","Bingham University","Bowen University","Caleb University","Caritas University","Covenant University","Crawford University","Elizade University","Evangel University","Fountain University","Igbinedion University","Joseph Ayo Babalola University (JABU)","Kola Daisi University","Lead City University","Madonna University","McPherson University","Nile University of Nigeria","Novena University","Pan-Atlantic University","Redeemer's University","Renaissance University","Rhema University","Salem University","Samuel Adegboyega University","Veritas University","Wellspring University","Western Delta University"
+    ]
+  },
+  polytechnic:{
+    Federal:[
+      "Auchi Polytechnic","Federal Polytechnic Ado-Ekiti","Federal Polytechnic Bauchi","Federal Polytechnic Bida","Federal Polytechnic Damaturu","Federal Polytechnic Ede","Federal Polytechnic Ekowe","Federal Polytechnic Idah","Federal Polytechnic Ilaro","Federal Polytechnic Kaura Namoda","Federal Polytechnic Mubi","Federal Polytechnic Nasarawa","Federal Polytechnic Nekede","Federal Polytechnic Offa","Federal Polytechnic Oko","Federal Polytechnic Ukana","Federal Polytechnic Uwana","Federal Polytechnic Bali","Federal Polytechnic Daura","Federal Polytechnic Kaltungo","Federal Polytechnic Kazaure","Federal Polytechnic Monguno","Federal Polytechnic Ohodo","Federal Polytechnic Orogun","Federal Polytechnic Ugep","Yaba College of Technology (YABATECH)"
+    ],
+    State:[
+      "Abia State Polytechnic","Abraham Adesanya Polytechnic","Akwa Ibom State Polytechnic","Benue State Polytechnic","Delta State Polytechnic Ogwashi-Uku","Delta State Polytechnic Otefe-Oghara","Edo State Polytechnic","Gateway ICT Polytechnic","Imo State Polytechnic","Institute of Management and Technology (IMT), Enugu","Kogi State Polytechnic","Kwara State Polytechnic","Lagos State Polytechnic / Lagos State University of Science and Technology","Moshood Abiola Polytechnic","Nasarawa State Polytechnic","Oil and Gas Polytechnic Bonny","Osun State Polytechnic","Plateau State Polytechnic","Rivers State Polytechnic","Rufus Giwa Polytechnic","The Polytechnic Ibadan"
+    ],
+    Private:[
+      "Abraham Adesanya Polytechnic (private option)","Al-Hikmah Polytechnic","Covenant Polytechnic","Federal Polytechnic Nekede-affiliated/private options","Grace Polytechnic","Igbajo Polytechnic","Lagos City Polytechnic","Lens Polytechnic","Nigerian British University / polytechnic options","Redeemers College / polytechnic options"
+    ]
+  },
+  college:{
+    Federal:[
+      "Federal College of Education (Technical), Akoka","Federal College of Education (Technical), Gombe","Federal College of Education (Technical), Gusau","Federal College of Education (Technical), Omoku","Federal College of Education (Technical), Potiskum","Federal College of Education (Technical), Umunze","Federal College of Education, Abeokuta","Federal College of Education, Kano","Federal College of Education, Kontagora","Federal College of Education, Okene","Federal College of Education, Pankshin","Federal College of Education, Zaria"
+    ],
+    State:[
+      "Adeniran Ogunsanya College of Education","Adeyemi College of Education","Alvan Ikoku Federal College of Education","College of Education Akwanga","College of Education Agbor","College of Education Ekiadolor","College of Education Gindiri","College of Education Ikere-Ekiti","College of Education Ilemona","College of Education Katsina-Ala","College of Education Minna","College of Education Oro","College of Education Waka-Biu","Isa Kaita College of Education","Kwara State College of Education","Nasarawa State College of Education","Tai Solarin College of Education","Yobe State College of Education"
+    ],
+    Private:[
+      "Best Solution Polytechnic / College options","College of Nursing Sciences and other JAMB-approved colleges","Oil and Gas / Maritime / Health colleges approved for the relevant admission route"
+    ]
+  }
+};
+
+const EXTRA_COURSES=[
+ ["Actuarial Science",["english","mathematics","economics","government"]],
+ ["Agricultural Economics",["english","chemistry","biology","agriculture"]],
+ ["Agricultural Engineering",["english","mathematics","physics","chemistry"]],
+ ["Animal Science",["english","chemistry","biology","agriculture"]],
+ ["Architecture",["english","mathematics","physics","chemistry"]],
+ ["Banking and Finance",["english","mathematics","economics","commerce"]],
+ ["Biotechnology",["english","physics","chemistry","biology"]],
+ ["Building Technology",["english","mathematics","physics","chemistry"]],
+ ["Chemical Engineering",["english","mathematics","physics","chemistry"]],
+ ["Civil Engineering",["english","mathematics","physics","chemistry"]],
+ ["Computer Engineering",["english","mathematics","physics","chemistry"]],
+ ["Computer Science",["english","mathematics","physics","chemistry"]],
+ ["Criminology and Security Studies",["english","government","economics","history"]],
+ ["Dentistry",["english","physics","chemistry","biology"]],
+ ["Economics",["english","mathematics","economics","government"]],
+ ["Education",["english","government","economics","literature"]],
+ ["Electrical / Electronic Engineering",["english","mathematics","physics","chemistry"]],
+ ["Estate Management",["english","mathematics","economics","geography"]],
+ ["Environmental Engineering",["english","mathematics","physics","chemistry"]],
+ ["Environmental Management",["english","geography","economics","government"]],
+ ["Estate Surveying and Valuation",["english","mathematics","economics","geography"]],
+ ["Food Science and Technology",["english","chemistry","biology","physics"]],
+ ["Forestry and Wildlife",["english","biology","agriculture","chemistry"]],
+ ["French",["english","french","literature","government"]],
+ ["Geography",["english","geography","economics","government"]],
+ ["Geology",["english","mathematics","physics","chemistry"]],
+ ["Guidance and Counselling",["english","government","economics","biology"]],
+ ["Health Education",["english","biology","chemistry","physics"]],
+ ["History and International Studies",["english","history","government","literature"]],
+ ["Hospitality Management",["english","economics","biology","chemistry"]],
+ ["Human Anatomy",["english","physics","chemistry","biology"]],
+ ["Human Nutrition and Dietetics",["english","physics","chemistry","biology"]],
+ ["Industrial Chemistry",["english","mathematics","physics","chemistry"]],
+ ["Industrial Design",["english","mathematics","physics","chemistry"]],
+ ["Insurance",["english","mathematics","economics","commerce"]],
+ ["International Relations",["english","government","history","economics"]],
+ ["Journalism",["english","literature","government","economics"]],
+ ["Law",["english","literature","government","crs"]],
+ ["Library and Information Science",["english","literature","government","economics"]],
+ ["Linguistics",["english","literature","government","history"]],
+ ["Marketing",["english","mathematics","economics","commerce"]],
+ ["Mass Communication",["english","literature","government","economics"]],
+ ["Mathematics",["english","mathematics","physics","chemistry"]],
+ ["Mechanical Engineering",["english","mathematics","physics","chemistry"]],
+ ["Medical Laboratory Science",["english","physics","chemistry","biology"]],
+ ["Medicine and Surgery",["english","physics","chemistry","biology"]],
+ ["Microbiology",["english","physics","chemistry","biology"]],
+ ["Nursing Science",["english","physics","chemistry","biology"]],
+ ["Nutrition and Dietetics",["english","physics","chemistry","biology"]],
+ ["Pharmacy",["english","physics","chemistry","biology"]],
+ ["Philosophy",["english","government","history","literature"]],
+ ["Physiotherapy",["english","physics","chemistry","biology"]],
+ ["Political Science",["english","government","history","economics"]],
+ ["Quantity Surveying",["english","mathematics","physics","economics"]],
+ ["Radiography",["english","physics","chemistry","biology"]],
+ ["Public Administration",["english","government","economics","history"]],
+ ["Public Health",["english","biology","chemistry","physics"]],
+ ["Quantity Surveying",["english","mathematics","physics","economics"]],
+ ["Religious Studies",["english","crs","government","history"]],
+ ["Science Laboratory Technology",["english","mathematics","physics","chemistry"]],
+ ["Social Work",["english","government","economics","biology"]],
+ ["Sociology",["english","government","economics","history"]],
+ ["Software Engineering",["english","mathematics","physics","chemistry"]],
+ ["Statistics",["english","mathematics","physics","economics"]],
+ ["Surveying and Geoinformatics",["english","mathematics","physics","geography"]],
+ ["Teacher Education",["english","government","economics","literature"]],
+ ["Theatre and Film Studies",["english","literature","government","history"]],
+ ["Urban and Regional Planning",["english","mathematics","geography","economics"]],
+ ["Veterinary Medicine",["english","physics","chemistry","biology"]],
+ ["Zoology",["english","biology","chemistry","physics"]]
+];
+
+const COURSE_LABELS={english:"Use of English",mathematics:"Mathematics",physics:"Physics",chemistry:"Chemistry",biology:"Biology",economics:"Economics",government:"Government",literature:"Literature-in-English",history:"History",geography:"Geography",commerce:"Commerce",crs:"Christian Religious Studies",agriculture:"Agricultural Science",french:"French"};
+
+function allInstitutionEntries(){
+  const out=[];
+  Object.entries(INSTITUTION_GROUPS).forEach(([type,cats])=>Object.entries(cats).forEach(([category,names])=>names.forEach(name=>out.push({name,type,category}))));
+  return out.filter((v,i,a)=>a.findIndex(x=>x.name===v.name)===i).sort((a,b)=>a.name.localeCompare(b.name));
+}
+const REG_INSTITUTIONS=allInstitutionEntries();
+
+function validCombo(subjects){return Array.isArray(subjects)&&subjects.length===4&&new Set(subjects).size===4&&subjects[0]==="english"}
+function mergedCoursesForInstitution(inst){
+  const existing=(typeof JAMB_COURSE_CATALOG!=="undefined"?JAMB_COURSE_CATALOG:[]);
+  const extras=EXTRA_COURSES.map(([name,subjects])=>({id:"extra-"+name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),name,subjects,institutions:[]}));
+  // One entry per course name. Catalogue entries win over generic extras.
+  const byName=new Map();
+  [...existing,...extras].forEach(c=>{const k=c.name.trim().toLowerCase();if(!byName.has(k)&&validCombo(c.subjects))byName.set(k,c)});
+  return [...byName.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+
+function fillCategories(){
+  const type=institutionType.value;
+  institutionCategory.disabled=!type;
+  institutionCategory.innerHTML='<option value="">Select category</option>'+((type&&INSTITUTION_GROUPS[type])?Object.keys(INSTITUTION_GROUPS[type]).map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join(''):'');
+  institutionSelect.disabled=true;institutionSearch.disabled=true;courseSelect.disabled=true;
+  institutionSelect.innerHTML='<option value="">Select category first</option>';courseSelect.innerHTML='<option value="">Select institution first</option>';
+  updateAssigned();
+}
+function fillInstitutions(){
+  const type=institutionType.value,cat=institutionCategory.value;
+  const list=REG_INSTITUTIONS.filter(x=>x.type===type&&(!cat||x.category===cat));
+  institutionSelect.disabled=!type||!cat;institutionSearch.disabled=!type||!cat;
+  institutionSelect.innerHTML='<option value="">Select institution</option>'+list.map(x=>`<option value="${escapeHtml(x.name)}">${escapeHtml(x.name)}</option>`).join('')+'<option value="__manual__">My institution is not listed</option>';
+  courseSelect.disabled=true;courseSelect.innerHTML='<option value="">Select institution first</option>';updateAssigned();
+}
+function filterInstitutions(){
+  const q=institutionSearch.value.trim().toLowerCase(),type=institutionType.value,cat=institutionCategory.value;
+  const list=REG_INSTITUTIONS.filter(x=>x.type===type&&(!cat||x.category===cat)&&(!q||x.name.toLowerCase().includes(q)));
+  institutionSelect.innerHTML='<option value="">Select institution</option>'+list.map(x=>`<option value="${escapeHtml(x.name)}">${escapeHtml(x.name)}</option>`).join('')+'<option value="__manual__">My institution is not listed</option>';
+}
+function fillCourses(){
+  const name=institutionSelect.value;
+  const inst=REG_INSTITUTIONS.find(x=>x.name===name)||null;
+  const list=mergedCoursesForInstitution(inst);
+  courseSelect.disabled=!name;
+  courseSelect.innerHTML='<option value="">Select course / programme</option>'+list.map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('');
+  courseSelect.value='';updateAssigned();
+}
+function selectedCourse(){
+  const id=courseSelect.value;
+  const all=mergedCoursesForInstitution(REG_INSTITUTIONS.find(x=>x.name===institutionSelect.value)||null);
+  return all.find(x=>x.id===id)||null;
+}
+function updateAssigned(){
+  const c=selectedCourse();
+  assigned.innerHTML=c?c.subjects.map((x,i)=>`<span class="subject-chip">${i+1}. ${escapeHtml(COURSE_LABELS[x]||x)}</span>`).join(''):'<span class="muted">Select a course to see all 4 required subjects.</span>';
+}
+institutionType.onchange=fillCategories;
+institutionCategory.onchange=fillInstitutions;
+institutionSearch.oninput=filterInstitutions;
+institutionSelect.onchange=()=>{
+  const manual=institutionSelect.value==='__manual__';
+  manualWrap.hidden=!manual;
+  if(!manual)manualInput.value='';
+  fillCourses();
+};
+courseSelect.onchange=updateAssigned;
+fillCategories();
+
+function getRegistrationData(){
+  const c=selectedCourse();
+  const manual=institutionSelect.value==='__manual__';
+  const institution=manual?manualInput.value.trim():institutionSelect.value;
+  if(!institution||!c||!validCombo(c.subjects))throw new Error('course');
+  return{
+    institution,
+    institutionType:institutionType.value,
+    institutionCategory:institutionCategory.value,
+    course:c.name,
+    courseId:c.id,
+    subjects:c.subjects
+  };
+}
+const COMPLETE_MODE=new URLSearchParams(location.search).get("complete")==="1";
+const friendlyReg=err=>err?.message==='course'?"Select your institution and intended course first (and type your institution if it is not listed).":err?.message==='password'?"The passwords do not match.":err?.message==='short'?"Use a password of at least 8 characters.":err?.message==='fields'?"Fill in your first name, surname, email, phone number and state.":err?.code==='auth/email-already-in-use'?"An account already exists with this email. Sign in instead.":err?.code==='auth/invalid-email'?"Enter a valid email address.":err?.code==='auth/weak-password'?"Choose a stronger password (at least 8 characters).":err?.code==='auth/network-request-failed'?"Network problem. Check your connection and try again.":"We could not create the account. Please check your details and try again.";
+let submitting=false;
+$("#form").onsubmit=async e=>{
+  e.preventDefault();if(submitting)return;
+  if(!navigator.onLine){showNotice("You are offline. Reconnect to register.","warning");return}
+  const btn=$("#createBtn");
+  try{
+    const reg=getRegistrationData();
+    const firstName=$("#firstName").value.trim(),surname=$("#surname").value.trim(),phone=$("#phone").value.trim(),state=$("#state").value.trim();
+    if(COMPLETE_MODE){
+      const u=auth.currentUser;if(!u){location.replace("index.html");return}
+      if(!firstName||!phone||!state)throw new Error('fields');
+      submitting=true;btn.disabled=true;
+      await saveUserProfile(u,{provider:"google",firstName,surname,phone,state,...reg});
+      await ensureOwnSubjectAccess(u.uid,reg.subjects);
+      location.replace("dashboard.html");return;
+    }
+    const password=$("#password").value,email=$("#email").value.trim().toLowerCase();
+    if(!firstName||!surname||!email||!phone||!state)throw new Error('fields');
+    if(password!==$("#confirm").value)throw new Error('password');
+    if(password.length<8)throw new Error('short');
+    submitting=true;btn.disabled=true;
+    const cred=await auth.createUserWithEmailAndPassword(email,password);
+    try{
+      await cred.user.updateProfile({displayName:`${firstName} ${surname}`});
+      await saveUserProfile(cred.user,{firstName,surname,phone,state,...reg,subscription:{status:"pending",amount:MATHCLOUD_CONFIG.annualFee,durationDays:MATHCLOUD_CONFIG.subscriptionDays},createdAt:Date.now()});
+      try{await cred.user.sendEmailVerification()}catch(mailErr){console.warn("Verification email failed",mailErr)}
+    }catch(profileErr){
+      // Do not leave a login without a profile behind: remove it so the student can retry cleanly.
+      try{await cred.user.delete()}catch(x){}
+      throw profileErr;
+    }
+    await auth.signOut();
+    $("#form").reset();fillCategories();manualWrap.hidden=true;
+    showNotice("Account created with all 4 subjects assigned. Check your email to verify your address, then sign in.","success");
+  }catch(err){console.error(err);showNotice(friendlyReg(err),"error")}
+  finally{submitting=false;btn.disabled=false}
+};
+$("#googleRegister").onclick=async()=>{
+  if(submitting)return;
+  if(!navigator.onLine){showNotice("You are offline. Reconnect to register.","warning");return}
+  submitting=true;$("#googleRegister").disabled=true;
+  try{
+    // If a course is already chosen, remember it so a redirect-based Google sign-in can still finish registration.
+    try{const reg=getRegistrationData();sessionStorage.setItem("mcPendingReg",JSON.stringify(reg))}catch(x){}
+    await mcGoogleSignIn();
+  }catch(e){console.error(e);showNotice(mcAuthErrorMessage(e),"error")}
+  finally{submitting=false;$("#googleRegister").disabled=false}
+};
+// Returning from a Google redirect on this page.
+(async()=>{try{if(!COMPLETE_MODE)await mcFinishGoogleRedirect()}catch(e){console.error(e);showNotice(mcAuthErrorMessage(e),"error")}})();
+// Finish-registration mode for students who signed in with Google before choosing a course.
+if(COMPLETE_MODE){
+  document.querySelector("h2").textContent="Choose your course to finish registration";
+  document.querySelector(".subtitle").textContent="Your account needs an intended institution and course so your 4 UTME subjects can be assigned.";
+  ["#email","#password","#confirm"].forEach(id=>{const f=$(id).closest(".field");if(f){f.hidden=true}$(id).required=false});
+  $("#googleRegister").hidden=true;$("#createBtn").textContent="Save course and continue";
+  document.querySelector("p.muted").hidden=true;
+  auth.onAuthStateChanged(u=>{if(!u){location.replace("index.html");return}$("#firstName").value=(u.displayName||"").split(/\s+/)[0]||"";$("#surname").value=(u.displayName||"").split(/\s+/).slice(1).join(" ");});
+}
+</script><script src="../pwa.js"></script></body></html>
