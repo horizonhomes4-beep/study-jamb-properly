@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /media/{file} {
+      allow read: if true;
+      allow write, delete: if request.auth != null;
+    }
+  }
+}

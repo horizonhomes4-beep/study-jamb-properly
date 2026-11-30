@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>📸 Event Gallery</h1>
+  <a href="admin.html">Admin</a>
+</header>
+
+<main>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Search by name, event or date (e.g. 2026-11-30)…">
+    <select id="eventFilter"><option value="">All events</option></select>
+    <input type="date" id="dateFilter" title="Filter by date">
+    <div class="chips">
+      <button class="chip active" data-type="">All</button>
+      <button class="chip" data-type="image">Photos</button>
+      <button class="chip" data-type="video">Videos</button>
+    </div>
+    <button class="btn ghost" id="reset">Reset</button>
+  </div>
+  <p class="count" id="count"></p>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>No matching items.</div>
+</main>
+
+<dialog class="lightbox" id="lb">
+  <div class="lb-inner">
+    <button class="lb-close" id="lbClose" aria-label="Close">✕</button>
+    <div id="lbMedia"></div>
+    <div class="lb-cap" id="lbCap"></div>
+  </div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const db = firebase.database();
+const $ = id => document.getElementById(id);
+let items = [], typeFilter = "";
+
+/* Live data from Realtime Database */
+db.ref("media").on("value", snap => {
+  items = [];
+  snap.forEach(c => items.push({ id: c.key, ...c.val() }));
+  items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  fillEvents();
+  render();
+}, err => {
+  $("empty").hidden = false;
+  $("empty").textContent = "Could not load items: " + err.message;
+});
+
+function fillEvents() {
+  const sel = $("eventFilter"), cur = sel.value;
+  const events = [...new Set(items.map(i => i.event).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All events</option>';
+  events.forEach(e => { const o = document.createElement("option"); o.value = e; o.textContent = e; sel.appendChild(o); });
+  sel.value = events.includes(cur) ? cur : "";
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const ev = $("eventFilter").value, dt = $("dateFilter").value;
+  const list = items.filter(i => {
+    if (typeFilter && i.type !== typeFilter) return false;
+    if (ev && i.event !== ev) return false;
+    if (dt && i.date !== dt) return false;
+    if (q) {
+      const hay = [i.name, i.event, i.date, prettyDate(i.date)].join(" ").toLowerCase();
+      return q.split(/\s+/).every(w => hay.includes(w));
+    }
+    return true;
+  });
+
+  const grid = $("grid");
+  grid.innerHTML = "";
+  list.forEach(i => grid.appendChild(card(i)));
+  $("empty").hidden = list.length > 0;
+  $("empty").textContent = "No matching items.";
+  $("count").textContent = list.length + " of " + items.length + " items";
+}
+
+function prettyDate(d) {
+  if (!d) return "";
+  const t = new Date(d + "T00:00:00");
+  return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function card(i) {
+  const c = el("article", "card");
+  const frame = el("div", "frame");
+  if (i.type === "video") {
+    const v = document.createElement("video");
+    v.src = i.url + "#t=0.5"; v.preload = "metadata"; v.muted = true; v.playsInline = true;
+    frame.appendChild(v);
+    const p = el("div", "play"); p.appendChild(el("span", "", "▶")); frame.appendChild(p);
+    frame.appendChild(el("span", "badge", "Video"));
+  } else {
+    const im = document.createElement("img");
+    im.src = i.url; im.alt = i.name || ""; im.loading = "lazy";
+    frame.appendChild(im);
+  }
+  frame.onclick = () => openLightbox(i);
+
+  const meta = el("div", "meta");
+  meta.appendChild(el("h3", "", i.name || "Untitled")).title = i.name || "";
+  meta.appendChild(el("p", "", "🎉 " + (i.event || "No event")));
+  meta.appendChild(el("p", "", "📅 " + (prettyDate(i.date) || "No date")));
+
+  const act = el("div", "actions");
+  const b = el("button", "btn sm", i.type === "video" ? "🔗 Copy video link" : "🔗 Copy image link");
+  b.onclick = () => copyText(i.url);
+  act.appendChild(b);
+
+  c.append(frame, meta, act);
+  return c;
+}
+
+/* Lightbox */
+const lb = $("lb");
+function openLightbox(i) {
+  const box = $("lbMedia"); box.innerHTML = "";
+  if (i.type === "video") {
+    const v = document.createElement("video");
+    v.src = i.url; v.controls = true; v.autoplay = true; v.playsInline = true;
+    box.appendChild(v);
+  } else {
+    const im = document.createElement("img"); im.src = i.url; box.appendChild(im);
+  }
+  $("lbCap").textContent = [i.name, i.event, prettyDate(i.date)].filter(Boolean).join("  •  ");
+  lb.showModal();
+}
+function closeLb() { lb.close(); $("lbMedia").innerHTML = ""; }
+$("lbClose").onclick = closeLb;
+lb.addEventListener("click", e => { if (e.target === lb) closeLb(); });
+lb.addEventListener("close", () => { $("lbMedia").innerHTML = ""; });
+
+/* Copy to clipboard (with fallback for non-HTTPS contexts) */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+  }
+  toast("Link copied!");
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* Filters */
+$("q").addEventListener("input", render);
+$("eventFilter").addEventListener("change", render);
+$("dateFilter").addEventListener("change", render);
+document.querySelectorAll(".chip").forEach(ch => ch.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+  ch.classList.add("active"); typeFilter = ch.dataset.type; render();
+});
+$("reset").onclick = () => {
+  $("q").value = ""; $("eventFilter").value = ""; $("dateFilter").value = "";
+  typeFilter = ""; document.querySelectorAll(".chip").forEach((x, n) => x.classList.toggle("active", n === 0));
+  render();
+};
+</script>
+</body>
+</html>

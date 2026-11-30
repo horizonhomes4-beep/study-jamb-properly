@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "media": {
+      ".read": true,
+      ".write": "auth != null"
+    }
+  }
+}
