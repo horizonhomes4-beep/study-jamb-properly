@@ -29,6 +29,12 @@
   <!-- Admin panel -->
   <div id="adminBox" hidden>
     <section class="panel">
+      <h2>Connection check</h2>
+      <button class="btn ghost sm" id="diagBtn">Test database permissions</button>
+      <pre class="status" id="diagOut" style="white-space:pre-wrap;margin:10px 0 0;font-size:.85rem"></pre>
+    </section>
+
+    <section class="panel">
       <h2>Upload pictures &amp; videos</h2>
       <div class="row">
         <label>Event name<input type="text" id="event" placeholder="e.g. Graduation Day"></label>
@@ -252,6 +258,26 @@ async function uploadOne(it, event, date) {
   }
   it.done = true; it.st.textContent = "Uploaded ✓";
 }
+
+
+/* ---------- Connection check ---------- */
+$("diagBtn").onclick = async () => {
+  const out = $("diagOut"), u = auth.currentUser, lines = [];
+  out.textContent = "Testing…";
+  lines.push("Logged in as: " + (u ? u.email : "NOT LOGGED IN"));
+  lines.push("Database: " + (firebaseConfig.databaseURL || "(missing databaseURL in firebase-config.js)"));
+  for (const path of ["_diag/test", "mediaData/_test", "media/_test"]) {
+    try { await db.ref(path).set("ok"); await db.ref(path).remove(); lines.push("✅ write allowed:  /" + path.split("/")[0]); }
+    catch (e) { lines.push("❌ write DENIED:   /" + path.split("/")[0]); }
+  }
+  lines.push("");
+  const denied = lines.filter(l => l.startsWith("❌")).length;
+  if (!u) lines.push("→ You are not logged in. Log in again.");
+  else if (denied === 3) lines.push("→ Every path is denied: the rules were not published, or they belong to a different database than the one above.");
+  else if (denied > 0) lines.push("→ Only some paths are denied: your published rules are missing those paths.");
+  else lines.push("→ All writes allowed. Uploads should work now.");
+  out.textContent = lines.join("\n");
+};
 
 /* ---------- Manage existing ---------- */
 function renderList(arr) {
