@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery Admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>🛠 Gallery Admin</h1>
+  <div style="display:flex;gap:12px;align-items:center">
+    <a href="index.html">View gallery</a>
+    <button class="btn ghost sm" id="logout" hidden>Log out</button>
+  </div>
+</header>
+
+<main>
+  <!-- Login -->
+  <section class="panel login" id="loginBox">
+    <h2>Admin login</h2>
+    <div class="row"><label>Email<input type="email" id="email" autocomplete="username"></label></div>
+    <div class="row"><label>Password<input type="password" id="password" autocomplete="current-password"></label></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn" id="loginBtn" style="width:100%">Log in</button>
+  </section>
+
+  <!-- Admin panel -->
+  <div id="adminBox" hidden>
+    <section class="panel">
+      <h2>Upload pictures &amp; videos</h2>
+      <div class="row">
+        <label>Event name<input type="text" id="event" placeholder="e.g. Graduation Day"></label>
+        <label>Date<input type="date" id="date"></label>
+      </div>
+      <div class="drop" id="drop">Click or drag &amp; drop photos / videos here</div>
+      <input type="file" id="files" accept="image/*,video/*" multiple hidden>
+      <p class="status">Photos are automatically resized to save space. Videos must be 8 MB or smaller (stored directly in Realtime Database).</p>
+      <div class="queue" id="queue"></div>
+      <button class="btn" id="uploadBtn" disabled>Upload all</button>
+      <span class="status" id="overall" style="margin-left:10px"></span>
+    </section>
+
+    <section class="panel">
+      <h2>Uploaded items</h2>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>Nothing uploaded yet.</div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<!-- Realtime Database + Auth only (no Cloud Storage) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const auth = firebase.auth(), db = firebase.database();
+const $ = id => document.getElementById(id);
+
+const MAX_VIDEO = 8 * 1024 * 1024;   // bytes
+const MAX_IMG_SIDE = 1600;           // px, full-size copy
+const THUMB_SIDE = 400;              // px, gallery thumbnail
+const CHUNK = 400000;                // characters per database write
+
+let queue = [], mediaCb = null, uploading = false;
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2500); }
+function friendlyError(e) {
+  const m = (e && e.message || String(e)).replace("Firebase: ", "");
+  return /permission_denied/i.test(m) ? "Permission denied. Check your Realtime Database rules and that you are logged in." : m;
+}
+
+/* ---------- Auth ---------- */
+$("loginBtn").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { await auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value); }
+  catch (e) { $("loginErr").textContent = e.message.replace("Firebase: ", ""); }
+};
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+$("logout").onclick = () => auth.signOut();
+
+function stopListening() { if (mediaCb) { db.ref("media").off("value", mediaCb); mediaCb = null; } }
+
+auth.onAuthStateChanged(user => {
+  $("loginBox").hidden = !!user;
+  $("adminBox").hidden = !user;
+  $("logout").hidden = !user;
+  stopListening();
+  if (user) {
+    $("date").value = $("date").value || new Date().toISOString().slice(0, 10);
+    mediaCb = db.ref("media").on("value", snap => {
+      const arr = []; snap.forEach(c => arr.push({ id: c.key, ...c.val() }));
+      arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      renderList(arr);
+    }, err => toast("Could not load items: " + friendlyError(err)));
+  }
+});
+
+/* ---------- Picking files ---------- */
+const drop = $("drop"), input = $("files");
+drop.onclick = () => input.click();
+input.onchange = () => { addFiles(input.files); input.value = ""; };
+["dragover", "dragenter"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+
+function addFiles(list) {
+  [...list].forEach(file => {
+    if (!/^(image|video)\//.test(file.type)) return;
+    queue.push({ file, name: file.name.replace(/\.[^.]+$/, ""), done: false, error: "" });
+  });
+  renderQueue();
+}
+
+function renderQueue() {
+  const box = $("queue"); box.innerHTML = "";
+  queue.forEach(it => {
+    const row = el("div", "q-item");
+    const url = it.preview || (it.preview = URL.createObjectURL(it.file));
+    let thumb;
+    if (it.file.type.startsWith("video")) { thumb = document.createElement("video"); thumb.src = url + "#t=0.5"; thumb.muted = true; }
+    else { thumb = document.createElement("img"); thumb.src = url; }
+    thumb.className = "thumb";
+
+    const info = el("div", "info");
+    const nm = document.createElement("input"); nm.type = "text"; nm.value = it.name; nm.placeholder = "Name";
+    nm.oninput = () => it.name = nm.value;
+    const bar = el("div", "bar"); const fill = document.createElement("i"); bar.appendChild(fill);
+    const st = el("div", "status", it.error || (it.file.type.startsWith("video") ? "Video" : "Image"));
+    if (it.error) st.style.color = "var(--danger)";
+    it.fill = fill; it.st = st;
+    info.append(nm, bar, st);
+
+    const rm = el("button", "btn ghost sm", "✕");
+    rm.disabled = uploading;
+    rm.onclick = () => { queue = queue.filter(q => q !== it); renderQueue(); };
+    row.append(thumb, info, rm);
+    box.appendChild(row);
+  });
+  $("uploadBtn").disabled = uploading || queue.length === 0;
+}
+
+/* ---------- File processing (all in the browser) ---------- */
+function readAsDataURL(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(new Error("Could not read file"));
+    r.readAsDataURL(file);
+  });
+}
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("This image format can't be read by the browser (try JPG or PNG)")); };
+    im.src = u;
+  });
+}
+function scaleToJpeg(src, w, h, maxSide, quality) {
+  const r = Math.min(1, maxSide / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * r)); c.height = Math.max(1, Math.round(h * r));
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);   // avoid black background on transparent PNGs
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", quality);
+}
+function videoThumb(file) {
+  return new Promise(res => {
+    const u = URL.createObjectURL(file), v = document.createElement("video");
+    let finished = false;
+    const done = d => { if (finished) return; finished = true; URL.revokeObjectURL(u); res(d); };
+    v.muted = true; v.preload = "metadata"; v.playsInline = true; v.src = u;
+    v.onloadeddata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
+    v.onseeked = () => { try { done(scaleToJpeg(v, v.videoWidth, v.videoHeight, THUMB_SIDE, 0.7)); } catch (e) { done(""); } };
+    v.onerror = () => done("");
+    setTimeout(() => done(""), 8000);
+  });
+}
+
+/* ---------- Upload to Realtime Database ---------- */
+$("uploadBtn").onclick = async () => {
+  const event = $("event").value.trim(), date = $("date").value;
+  if (!event) return toast("Please enter the event name");
+  if (!date) return toast("Please choose a date");
+  if (!auth.currentUser) return toast("Please log in first");
+
+  uploading = true; $("uploadBtn").disabled = true;
+  const batch = queue.slice();
+  let ok = 0;
+  for (let n = 0; n < batch.length; n++) {
+    const it = batch[n];
+    it.error = "";
+    $("overall").textContent = `Uploading ${n + 1} of ${batch.length}…`;
+    try { await uploadOne(it, event, date); ok++; }
+    catch (e) {
+      console.error("Upload failed:", e);
+      it.error = "Failed: " + friendlyError(e);
+      it.st.textContent = it.error; it.st.style.color = "var(--danger)";
+    }
+  }
+  uploading = false;
+  $("overall").textContent = `${ok} of ${batch.length} uploaded.`;
+  queue = queue.filter(i => !i.done);   // failed items stay so you can retry
+  setTimeout(renderQueue, 1200);
+  toast(ok === batch.length ? "Upload finished" : "Some uploads failed");
+};
+
+async function uploadOne(it, event, date) {
+  const isVideo = it.file.type.startsWith("video");
+  let full, thumb;
+
+  it.st.textContent = "Preparing…";
+  if (isVideo) {
+    if (it.file.size > MAX_VIDEO) throw new Error(`Video is too large (max ${MAX_VIDEO / 1048576} MB)`);
+    full = await readAsDataURL(it.file);
+    thumb = await videoThumb(it.file);
+  } else {
+    const im = await loadImage(it.file);
+    full = scaleToJpeg(im, im.naturalWidth, im.naturalHeight, MAX_IMG_SIDE, 0.82);
+    thumb = scaleToJpeg(im, im.naturalWidth, im.naturalHeight, THUMB_SIDE, 0.7);
+  }
+
+  const id = db.ref("media").push().key;
+  const chunks = [];
+  for (let i = 0; i < full.length; i += CHUNK) chunks.push(full.slice(i, i + CHUNK));
+
+  try {
+    // 1) file data in chunks, 2) metadata last (so the gallery never shows half-uploaded items)
+    for (let n = 0; n < chunks.length; n++) {
+      await db.ref(`mediaData/${id}/c${String(n).padStart(4, "0")}`).set(chunks[n]);
+      const pct = Math.round((n + 1) / chunks.length * 100);
+      it.fill.style.width = pct + "%"; it.st.textContent = pct + "%";
+    }
+    await db.ref("media/" + id).set({
+      name: it.name.trim() || it.file.name,
+      event, date,
+      type: isVideo ? "video" : "image",
+      mime: isVideo ? it.file.type : "image/jpeg",
+      thumb,
+      chunks: chunks.length,
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    });
+  } catch (e) {
+    db.ref("mediaData/" + id).remove().catch(() => {});   // clean up partial data
+    throw e;
+  }
+  it.done = true; it.st.textContent = "Uploaded ✓";
+}
+
+/* ---------- Manage existing ---------- */
+function renderList(arr) {
+  const grid = $("grid"); grid.innerHTML = "";
+  $("empty").hidden = arr.length > 0;
+  arr.forEach(i => {
+    const c = el("article", "card");
+    const frame = el("div", "frame");
+    if (i.thumb) { const im = document.createElement("img"); im.src = i.thumb; frame.appendChild(im); }
+    if (i.type === "video") frame.appendChild(el("span", "badge", "Video"));
+    const meta = el("div", "meta");
+    meta.append(el("h3", "", i.name || "Untitled"), el("p", "", "🎉 " + (i.event || "")), el("p", "", "📅 " + (i.date || "")));
+    const act = el("div", "actions");
+    const del = el("button", "btn danger sm", "🗑 Delete");
+    del.onclick = async () => {
+      if (!confirm(`Delete "${i.name}"?`)) return;
+      try {
+        await db.ref("media/" + i.id).remove();
+        await db.ref("mediaData/" + i.id).remove();
+        toast("Deleted");
+      } catch (e) { toast("Error: " + friendlyError(e)); }
+    };
+    act.appendChild(del);
+    c.append(frame, meta, act);
+    grid.appendChild(c);
+  });
+}
+</script>
+</body>
+</html>
